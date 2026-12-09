@@ -1,0 +1,13 @@
+.git
+.omc
+.claude
+data
+*.db
+*.db-*
+bin
+dist
+docs
+README.md
+docker-compose.yml
+.dockerignore
+.github

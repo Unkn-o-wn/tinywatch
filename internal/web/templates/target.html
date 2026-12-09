@@ -1,0 +1,123 @@
+{{define "content"}}
+{{- $f := .TForm}}
+{{- if $f.ID}}
+{{- $label := stateLabel .Target.Enabled .Status.State.State}}
+<div class="page-head">
+  <div><div class="breadcrumb"><a href="/">&larr; Status</a></div><h1>{{.Target.Name}} <span class="badge badge-{{lower $label}}">{{$label}}</span></h1></div>
+  <div class="actions">
+    <form class="inline-form" method="post" action="/targets/{{.Target.ID}}/check"><button class="btn" type="submit">Check now</button></form>
+    <form class="inline-form" method="post" action="/targets/{{.Target.ID}}/delete" data-confirm="Delete target {{.Target.Name}} and its history?"><button class="btn btn-danger" type="submit">Delete</button></form>
+  </div>
+</div>
+<section class="card" aria-labelledby="eff">
+  <h2 id="eff">Effective configuration</h2>
+  {{- $e := .Target.Effective}}
+  <dl class="kv">
+    <dt>Check</dt><dd class="mono">{{upper .Target.Type}} {{.Target.DisplayAddress}}</dd>
+    <dt>Interval / timeout</dt><dd>{{$e.IntervalS}} s / {{$e.TimeoutS}} s</dd>
+    <dt>Thresholds</dt><dd>DOWN after {{$e.FailureThreshold}} failed check(s), UP after {{$e.SuccessThreshold}} successful check(s)</dd>
+    <dt>Reminder</dt><dd>{{if $e.ReminderM}}every {{$e.ReminderM}} min{{else}}off{{end}}</dd>
+    <dt>Channels</dt><dd>{{if .Target.Channels}}{{join .Target.Channels ", "}}{{else}}<span class="muted">default channels</span>{{end}}</dd>
+    <dt>State</dt><dd>{{$label}}{{if not .Status.State.StateChangedAt.IsZero}} since {{$.Time .Status.State.StateChangedAt}}{{end}}{{if .Status.OpenIncident}} (open incident, {{$.Dur .Status.OpenIncident}}){{end}}, 24h uptime {{$.Pct .Status.Uptime24h}}{{if .Status.State.LastError}}; last error: <span class="mono">{{.Status.State.LastError}}</span>{{end}}</dd>
+  </dl>
+</section>
+<h2>Edit</h2>
+<form method="post" action="/targets/{{$f.ID}}" data-groups="target">
+{{- else}}
+<div class="page-head">
+  <div><div class="breadcrumb"><a href="/">&larr; Status</a></div><h1>Add target</h1></div>
+</div>
+<form method="post" action="/targets" data-groups="target">
+{{- end}}
+  <fieldset><legend>Target</legend>
+    <div class="form-grid">
+      <div class="field"><label for="name">Name</label><input type="text" id="name" name="name" value="{{$f.Name}}" required maxlength="64"><span class="hint">Letters, digits, . _ - (max 64)</span></div>
+      <div class="field"><label for="type">Type</label><select id="type" name="type">
+        <option value="http"{{if eq $f.Type "http"}} selected{{end}}>HTTP</option>
+        <option value="tcp"{{if eq $f.Type "tcp"}} selected{{end}}>TCP</option>
+        <option value="icmp"{{if eq $f.Type "icmp"}} selected{{end}}>ICMP</option>
+        <option value="tls"{{if eq $f.Type "tls"}} selected{{end}}>TLS certificate</option>
+      </select></div>
+      <div class="field field-wide"><label for="address">Address</label><input type="text" id="address" name="address" value="{{$f.Address}}" required><span class="hint">URL for HTTP, host:port for TCP, host or IP for ICMP, host[:port] for TLS (default port 443)</span></div>
+    </div>
+    <div class="field-group" data-group="http">
+      <div class="form-grid">
+        <div class="field"><label for="http.path">Path</label><input type="text" id="http.path" name="http.path" value="{{$f.Path}}"><span class="hint">Appended to the address; empty = use the address as is</span></div>
+        <div class="field"><label for="http.expect_status">Expected status</label><input type="text" id="http.expect_status" name="http.expect_status" value="{{$f.ExpectStatus}}" placeholder="2xx"><span class="hint">e.g. 200,204 or 200-399 or 2xx,3xx</span></div>
+        <div class="field"><label for="http.keyword">Keyword</label><input type="text" id="http.keyword" name="http.keyword" value="{{$f.Keyword}}"><span class="hint">Body must contain this text</span></div>
+        <div class="field"><label for="http.json_path">JSON path</label><input type="text" id="http.json_path" name="http.json_path" value="{{$f.JSONPath}}"><span class="hint">e.g. status or checks.db.status</span></div>
+        <div class="field"><label for="http.json_value">JSON value</label><input type="text" id="http.json_value" name="http.json_value" value="{{$f.JSONValue}}"><span class="hint">Expected value at JSON path</span></div>
+        <div class="field field-wide"><label for="http.headers">Headers</label><textarea id="http.headers" name="http.headers" rows="3" placeholder="Authorization: Bearer ...">{{$f.Headers}}</textarea><span class="hint">One <code>Key: Value</code> per line. Values are secret: <code>********</code> keeps the stored value; remove a line to remove the header.</span></div>
+        <div class="field field-wide check-list"><label class="check" for="http.insecure"><input type="checkbox" id="http.insecure" name="http.insecure" value="1"{{if $f.Insecure}} checked{{end}}> Skip TLS verification (insecure)</label><label class="check" for="http.follow_redirects"><input type="checkbox" id="http.follow_redirects" name="http.follow_redirects" value="1"{{if $f.Follow}} checked{{end}}> Follow redirects</label></div>
+      </div>
+    </div>
+    <div class="field-group" data-group="tcp">
+      <p class="hint">TCP checks only open a connection; there are no extra settings.</p>
+    </div>
+    <div class="field-group" data-group="icmp">
+      <div class="form-grid">
+        <div class="field"><label for="icmp.packets">Packets</label><input type="number" id="icmp.packets" name="icmp.packets" value="{{$f.Packets}}" min="1" max="10" placeholder="3"><span class="hint">Pings per check (default 3)</span></div>
+      </div>
+    </div>
+    <div class="field-group" data-group="tls">
+      <div class="form-grid">
+        <div class="field"><label for="tls.expiry_days">Expiry warning (days)</label><input type="number" id="tls.expiry_days" name="tls.expiry_days" value="{{$f.ExpiryDays}}" min="0" placeholder="14"><span class="hint">Fail when the certificate expires sooner (default 14)</span></div>
+        <div class="field"><label for="tls.server_name">Server name</label><input type="text" id="tls.server_name" name="tls.server_name" value="{{$f.ServerName}}"><span class="hint">SNI override; default is the host</span></div>
+        <div class="field field-wide check-list"><label class="check" for="tls.insecure_skip_verify"><input type="checkbox" id="tls.insecure_skip_verify" name="tls.insecure_skip_verify" value="1"{{if $f.TLSInsecure}} checked{{end}}> Skip certificate verification (only check expiry)</label></div>
+      </div>
+    </div>
+  </fieldset>
+  <fieldset><legend>Timing and thresholds</legend>
+    <p class="hint">Leave blank to use the defaults from Settings.</p>
+    <div class="form-grid">
+      <div class="field"><label for="interval_s">Interval (s)</label><input type="number" id="interval_s" name="interval_s" value="{{$f.IntervalS}}" min="10"><span class="hint">Default {{.DefaultsS.DefaultIntervalS}}</span></div>
+      <div class="field"><label for="timeout_s">Timeout (s)</label><input type="number" id="timeout_s" name="timeout_s" value="{{$f.TimeoutS}}" min="1"><span class="hint">Default {{.DefaultsS.DefaultTimeoutS}}; must be less than interval</span></div>
+      <div class="field"><label for="failure_threshold">Failure threshold</label><input type="number" id="failure_threshold" name="failure_threshold" value="{{$f.FailureThreshold}}" min="1"><span class="hint">Failures before DOWN (default {{.DefaultsS.DefaultFailureThreshold}})</span></div>
+      <div class="field"><label for="success_threshold">Success threshold</label><input type="number" id="success_threshold" name="success_threshold" value="{{$f.SuccessThreshold}}" min="1"><span class="hint">Successes before UP (default {{.DefaultsS.DefaultSuccessThreshold}})</span></div>
+      <div class="field"><label for="reminder_m">Reminder (min)</label><input type="number" id="reminder_m" name="reminder_m" value="{{$f.ReminderM}}" min="0"><span class="hint">0 = no reminders (default {{.DefaultsS.DefaultReminderM}})</span></div>
+    </div>
+  </fieldset>
+  <fieldset><legend>Notifications</legend>
+    {{- if .Channels}}
+    <div class="check-list">
+      {{- range .Channels}}
+      <label class="check" for="ch{{.ID}}"><input type="checkbox" id="ch{{.ID}}" name="channels" value="{{.Name}}"{{if index $f.Channels .Name}} checked{{end}}> {{.Name}}{{if .IsDefault}} <span class="muted">(default)</span>{{end}}{{if not .Enabled}} <span class="muted">(off)</span>{{end}}</label>
+      {{- end}}
+    </div>
+    <p class="hint">None selected = use the default channels.</p>
+    {{- else}}
+    <p class="hint">No channels yet. <a href="/channels/new">Add a channel</a> to get notifications.</p>
+    {{- end}}
+  </fieldset>
+  <div class="form-actions">
+    <label class="check" for="enabled"><input type="checkbox" id="enabled" name="enabled" value="1"{{if $f.Enabled}} checked{{end}}> Enabled</label>
+    <span class="spacer"></span>
+    <a class="btn" href="/">Cancel</a>
+    <button class="btn btn-primary" type="submit">Save</button>
+  </div>
+</form>
+{{- if $f.ID}}
+<h2>Recent results</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th scope="col">Time</th><th scope="col">Result</th><th scope="col" class="num">Latency</th><th scope="col">Detail</th></tr></thead>
+  <tbody>
+  {{- range .Results}}
+  <tr><td class="nowrap">{{$.Time .TS}}</td><td>{{if .OK}}<span class="badge badge-up">OK</span>{{else}}<span class="badge badge-down">FAIL</span>{{end}}</td><td class="num">{{if .OK}}{{.LatencyMS}} ms{{else}}—{{end}}</td><td class="mono">{{if .Error}}{{.Error}}{{else if .StatusCode}}HTTP {{.StatusCode}}{{else}}—{{end}}</td></tr>
+  {{- else}}
+  <tr><td colspan="4" class="empty">No results yet.</td></tr>
+  {{- end}}
+  </tbody>
+</table></div>
+<h2>Incidents</h2>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th scope="col">Started</th><th scope="col">Resolved</th><th scope="col" class="num">Duration</th><th scope="col">Cause</th><th scope="col">Close reason</th></tr></thead>
+  <tbody>
+  {{- range .Incidents}}
+  <tr{{if .Open}} class="row-down"{{end}}><td class="nowrap">{{$.Time .StartedAt}}</td><td class="nowrap">{{if .Open}}<span class="badge badge-down">Open</span>{{else}}{{$.Time .ResolvedAt}}{{end}}</td><td class="num">{{$.Dur .}}</td><td class="mono">{{.Cause}}</td><td>{{if .CloseReason}}{{.CloseReason}}{{else}}<span class="muted">—</span>{{end}}</td></tr>
+  {{- else}}
+  <tr><td colspan="5" class="empty">No incidents.</td></tr>
+  {{- end}}
+  </tbody>
+</table></div>
+{{- end}}
+{{end}}

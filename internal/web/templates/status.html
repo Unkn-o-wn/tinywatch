@@ -1,0 +1,31 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>Status <span class="muted">· {{.Summary}}</span></h1>
+  <div class="actions"><a class="btn btn-primary" href="/targets/new">Add target</a></div>
+</div>
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr>
+      <th scope="col">State</th><th scope="col">Name</th><th scope="col" class="hide-sm">Type</th><th scope="col" class="hide-sm">Address</th>
+      <th scope="col">Last check</th><th scope="col" class="num">Latency</th><th scope="col" class="num">24h uptime</th><th scope="col" class="num">Open incident</th>
+    </tr></thead>
+    <tbody>
+    {{- range .Statuses}}
+      {{- $label := stateLabel .Target.Enabled .State.State}}
+      <tr{{if eq $label "DOWN"}} class="row-down"{{end}}>
+        <td><span class="badge badge-{{lower $label}}">{{$label}}</span></td>
+        <td><a href="/targets/{{.Target.ID}}">{{.Target.Name}}</a></td>
+        <td class="hide-sm">{{.Target.Type}}</td>
+        <td class="hide-sm mono">{{.Target.DisplayAddress}}</td>
+        <td class="nowrap">{{$.Ago .State.LastCheckedAt}}</td>
+        <td class="num">{{if and .State.LastOK (not .State.LastCheckedAt.IsZero)}}{{.State.LastLatencyMS}} ms{{else}}—{{end}}</td>
+        <td class="num">{{$.Pct .Uptime24h}}</td>
+        <td class="num">{{if .OpenIncident}}<span class="text-down">{{$.Dur .OpenIncident}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
+      </tr>
+    {{- else}}
+      <tr><td colspan="8" class="empty">No targets yet. <a href="/targets/new">Add the first target</a>.</td></tr>
+    {{- end}}
+    </tbody>
+  </table>
+</div>
+{{end}}

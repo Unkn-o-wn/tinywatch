@@ -1,0 +1,47 @@
+{
+  "settings": {
+    "default_interval_s": 10,
+    "default_timeout_s": 5,
+    "default_failure_threshold": 2
+  },
+  "channels": [
+    {
+      "name": "console",
+      "type": "log",
+      "config": {},
+      "is_default": true,
+      "enabled": true
+    },
+    {
+      "name": "demo-mail",
+      "type": "email",
+      "config": {
+        "host": "mailpit",
+        "port": 1025,
+        "tls_mode": "none",
+        "from": "hc@demo.local",
+        "to": "ops@demo.local"
+      },
+      "is_default": true,
+      "enabled": false
+    }
+  ],
+  "targets": [
+    {
+      "name": "demo",
+      "type": "http",
+      "address": "http://demo-target:8081",
+      "params": {
+        "json_path": "status",
+        "json_value": "UP"
+      },
+      "enabled": true
+    },
+    {
+      "name": "self",
+      "type": "http",
+      "address": "http://127.0.0.1:8080",
+      "enabled": true
+    }
+  ]
+}

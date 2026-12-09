@@ -1,0 +1,15 @@
+{{define "content"}}
+<div class="page-head"><h1>Channels</h1><div class="actions"><a class="btn btn-primary" href="/channels/new">Add channel</a></div></div>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Default</th><th scope="col">Enabled</th><th scope="col" class="num">Actions</th></tr></thead>
+  <tbody>
+  {{- range .Channels}}
+  <tr><td><a href="/channels/{{.ID}}">{{.Name}}</a></td><td>{{.Type}}{{if .Provider}} / {{.Provider}}{{end}}</td><td>{{if .IsDefault}}Yes{{else}}<span class="muted">No</span>{{end}}</td><td>{{if .Enabled}}<span class="badge badge-up">On</span>{{else}}<span class="badge badge-paused">Off</span>{{end}}</td>
+  <td class="num"><form class="inline-form" method="post" action="/channels/{{.ID}}/test"><button class="btn btn-small" type="submit">Send test</button></form></td></tr>
+  {{- else}}
+  <tr><td colspan="5" class="empty">No channels yet. <a href="/channels/new">Add a channel</a>.</td></tr>
+  {{- end}}
+  </tbody>
+</table></div>
+<p class="hint">Targets with no channels selected notify every enabled default channel.</p>
+{{end}}

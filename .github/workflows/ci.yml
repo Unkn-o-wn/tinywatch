@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: gofmt, go vet, no TODO markers
+        run: make lint
+      - name: go.mod and go.sum are tidy
+        run: go mod tidy -diff
+
+  test:
+    name: Test (race + ICMP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Unit and integration tests with race detector
+        run: CGO_ENABLED=1 go test -race -coverprofile=coverage.out -covermode=atomic ./...
+      - name: Allow unprivileged ICMP
+        run: sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
+      - name: Real ICMP probe test
+        run: make test-icmp
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f coverage.out ]; then
+            echo '### Coverage' >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            go tool cover -func=coverage.out | tail -n 1 >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage
+          path: coverage.out
+          if-no-files-found: ignore
+          retention-days: 7
+
+  vulncheck:
+    name: Vulnerability scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  build:
+    name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: windows, goarch: amd64, ext: .exe }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build static binary
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+        run: |
+          VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo "${GITHUB_SHA:0:7}")
+          go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
+            -o "dist/hc-${GOOS}-${GOARCH}${{ matrix.ext }}" ./cmd/hc
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hc-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/
+          retention-days: 7
+
+  docker-e2e:
+    name: Docker image + demo end-to-end
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HC_URL: http://127.0.0.1:8080
+      DEMO_URL: http://127.0.0.1:8081
+      MAILPIT_URL: http://127.0.0.1:8025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: health_check:local
+          build-args: VERSION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Image size
+        run: docker image ls health_check:local --format '{{.Repository}}:{{.Tag}} {{.Size}}' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Start demo stack (hc, demo target, Mailpit)
+        run: docker compose --profile mail up -d --no-build
+      - name: Enable the demo email channel (disabled in the seed) via the CLI
+        run: |
+          for i in $(seq 1 30); do
+            docker compose exec -T hc /hc channel edit demo-mail --enabled=true && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Demo check (DOWN, incident, RECOVERED)
+        run: ./scripts/demo-check.sh
+      - name: DOWN and RECOVERED emails reached Mailpit
+        run: |
+          for i in $(seq 1 30); do
+            subjects=$(curl -fsS "$MAILPIT_URL/api/v1/messages" | grep -o '"Subject":"[^"]*"' || true)
+            if echo "$subjects" | grep -q 'DOWN: demo' && echo "$subjects" | grep -q 'RECOVERED: demo'; then
+              echo "$subjects"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Expected DOWN and RECOVERED emails for 'demo'; got:"
+          echo "$subjects"
+          exit 1
+      - name: Container logs
+        if: failure()
+        run: docker compose --profile mail logs --no-color
+      - name: Stop demo stack
+        if: always()
+        run: docker compose --profile mail down -v

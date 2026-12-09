@@ -1,0 +1,54 @@
+{{define "content"}}
+{{- $f := .CForm}}
+<div class="page-head">
+  <div><div class="breadcrumb"><a href="/channels">&larr; Channels</a></div><h1>{{if $f.ID}}Edit channel{{else}}Add channel{{end}}</h1></div>
+  {{- if $f.ID}}
+  <div class="actions">
+    <form class="inline-form" method="post" action="/channels/{{$f.ID}}/test"><input type="hidden" name="back" value="channel"><button class="btn" type="submit">Send test</button></form>
+    <form class="inline-form" method="post" action="/channels/{{$f.ID}}/delete" data-confirm="Delete channel {{$f.Name}}?"><button class="btn btn-danger" type="submit">Delete</button></form>
+  </div>
+  {{- end}}
+</div>
+<form method="post" action="/channels{{if $f.ID}}/{{$f.ID}}{{end}}" data-groups="channel">
+  <fieldset><legend>Channel</legend><div class="form-grid">
+    <div class="field"><label for="name">Name</label><input type="text" id="name" name="name" value="{{$f.Name}}" required maxlength="64"><span class="hint">Letters, digits, . _ - (max 64)</span></div>
+    <div class="field"><label for="type">Type</label><select id="type" name="type">
+      <option value="telegram"{{if eq $f.Type "telegram"}} selected{{end}}>Telegram</option>
+      <option value="email"{{if eq $f.Type "email"}} selected{{end}}>Email</option>
+      <option value="viber"{{if eq $f.Type "viber"}} selected{{end}}>Viber</option>
+      <option value="sms"{{if eq $f.Type "sms"}} selected{{end}}>SMS</option>
+      <option value="webhook"{{if eq $f.Type "webhook"}} selected{{end}}>Webhook</option>
+      <option value="log"{{if eq $f.Type "log"}} selected{{end}}>Log</option>
+    </select></div>
+    <div class="field" data-provider-row><label for="provider">Provider</label><select id="provider" name="provider">
+      <option value="turbosms" data-types="viber sms"{{if eq $f.Provider "turbosms"}} selected{{end}}>TurboSMS</option>
+      <option value="bot" data-types="viber"{{if eq $f.Provider "bot"}} selected{{end}}>Viber bot</option>
+      <option value="twilio" data-types="sms"{{if eq $f.Provider "twilio"}} selected{{end}}>Twilio</option>
+    </select><span class="hint">Only for Viber and SMS</span></div>
+    <div class="field field-wide check-list"><label class="check" for="enabled"><input type="checkbox" id="enabled" name="enabled" value="1"{{if $f.Enabled}} checked{{end}}> Enabled</label><label class="check" for="is_default"><input type="checkbox" id="is_default" name="is_default" value="1"{{if $f.IsDefault}} checked{{end}}> Default channel (used by targets with none selected)</label></div>
+  </div></fieldset>
+  {{- range $g := .Groups}}
+  <div class="field-group" data-group="{{$g.Name}}"><fieldset><legend>{{$g.Legend}}</legend>
+    {{- if $g.Hint}}<p class="hint">{{$g.Hint}}</p>{{end}}
+    {{- if $g.Fields}}
+    <div class="form-grid">
+    {{- range $g.Fields}}
+      {{- $id := printf "%s.%s" $g.Name .Key}}
+      {{- if eq .Kind "secret"}}
+      <div class="field secret"><label for="{{$id}}">{{.Label}}</label><input type="password" id="{{$id}}" name="{{$id}}" value="" placeholder="{{if $f.IsSet $g.Name .Key}}•••••• (set — leave blank to keep){{else}}not set{{end}}" autocomplete="new-password"><label class="check" for="clear.{{$id}}"><input type="checkbox" id="clear.{{$id}}" name="clear.{{$id}}" value="1"> clear</label></div>
+      {{- else if eq .Kind "headers"}}
+      <div class="field field-wide"><label for="{{$id}}">{{.Label}}</label><textarea id="{{$id}}" name="{{$id}}" rows="3" placeholder="Authorization: Bearer ...">{{$f.Val $g.Name .Key}}</textarea>{{if .Hint}}<span class="hint">{{.Hint}}</span>{{end}}</div>
+      {{- else if eq .Kind "select"}}
+      {{- $cur := $f.Val $g.Name .Key}}
+      <div class="field"><label for="{{$id}}">{{.Label}}</label><select id="{{$id}}" name="{{$id}}">{{range .Options}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}</select>{{if .Hint}}<span class="hint">{{.Hint}}</span>{{end}}</div>
+      {{- else}}
+      <div class="field{{if eq .Kind "url"}} field-wide{{end}}"><label for="{{$id}}">{{.Label}}</label><input type="{{if eq .Kind "url"}}text{{else}}{{.Kind}}{{end}}" id="{{$id}}" name="{{$id}}" value="{{$f.Val $g.Name .Key}}">{{if .Hint}}<span class="hint">{{.Hint}}</span>{{end}}</div>
+      {{- end}}
+    {{- end}}
+    </div>
+    {{- end}}
+  </fieldset></div>
+  {{- end}}
+  <div class="form-actions"><span class="spacer"></span><a class="btn" href="/channels">Cancel</a><button class="btn btn-primary" type="submit">Save</button></div>
+</form>
+{{end}}

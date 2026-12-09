@@ -1,0 +1,22 @@
+{{define "content"}}
+{{- $s := .Settings}}
+<div class="page-head"><h1>Settings</h1></div>
+<form method="post" action="/settings">
+  <fieldset><legend>Defaults for targets without overrides</legend><div class="form-grid">
+    <div class="field"><label for="default_interval_s">Interval (s)</label><input type="number" id="default_interval_s" name="default_interval_s" value="{{index $s "default_interval_s"}}" min="10" max="86400"><span class="hint">10–86400</span></div>
+    <div class="field"><label for="default_timeout_s">Timeout (s)</label><input type="number" id="default_timeout_s" name="default_timeout_s" value="{{index $s "default_timeout_s"}}" min="1" max="60"><span class="hint">1–60, less than interval</span></div>
+    <div class="field"><label for="default_failure_threshold">Failure threshold</label><input type="number" id="default_failure_threshold" name="default_failure_threshold" value="{{index $s "default_failure_threshold"}}" min="1" max="10"><span class="hint">Failures before DOWN</span></div>
+    <div class="field"><label for="default_success_threshold">Success threshold</label><input type="number" id="default_success_threshold" name="default_success_threshold" value="{{index $s "default_success_threshold"}}" min="1" max="10"><span class="hint">Successes before UP</span></div>
+    <div class="field"><label for="default_reminder_m">Reminder (min)</label><input type="number" id="default_reminder_m" name="default_reminder_m" value="{{index $s "default_reminder_m"}}" min="0" max="10080"><span class="hint">0 = no reminders, else 5–10080</span></div>
+  </div></fieldset>
+  <fieldset><legend>Retention</legend><div class="form-grid">
+    <div class="field"><label for="retention_days">Result retention (days)</label><input type="number" id="retention_days" name="retention_days" value="{{index $s "retention_days"}}" min="1" max="365"></div>
+    <div class="field"><label for="incident_retention_days">Incident retention (days)</label><input type="number" id="incident_retention_days" name="incident_retention_days" value="{{index $s "incident_retention_days"}}" min="7" max="3650"></div>
+  </div></fieldset>
+  <fieldset><legend>Instance</legend><div class="form-grid">
+    <div class="field"><label for="instance_name">Instance name</label><input type="text" id="instance_name" name="instance_name" value="{{index $s "instance_name"}}" maxlength="40"><span class="hint">Shown in the header and notifications</span></div>
+    <div class="field"><label for="timezone">Timezone</label><input type="text" id="timezone" name="timezone" value="{{index $s "timezone"}}"><span class="hint">IANA name, e.g. UTC, Europe/Kyiv</span></div>
+  </div></fieldset>
+  <div class="form-actions"><span class="spacer"></span><button class="btn btn-primary" type="submit">Save settings</button></div>
+</form>
+{{end}}

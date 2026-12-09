@@ -1,0 +1,14 @@
+{{define "content"}}
+<div class="page-head"><h1>Incidents <span class="muted">· last 100, open first</span></h1></div>
+<div class="table-wrap"><table class="table">
+  <thead><tr><th scope="col">Target</th><th scope="col">Started</th><th scope="col">Resolved</th><th scope="col" class="num">Duration</th><th scope="col">Cause</th><th scope="col">Close reason</th><th scope="col">Alerts</th></tr></thead>
+  <tbody>
+  {{- range .Incidents}}
+  <tr{{if .Open}} class="row-down"{{end}}><td><a href="/targets/{{.TargetID}}">{{.TargetName}}</a></td><td class="nowrap">{{$.Time .StartedAt}}</td><td class="nowrap">{{if .Open}}<span class="badge badge-down">Open</span>{{else}}{{$.Time .ResolvedAt}}{{end}}</td><td class="num">{{$.Dur .}}</td><td class="mono">{{.Cause}}</td><td>{{if .CloseReason}}{{.CloseReason}}{{else}}<span class="muted">—</span>{{end}}</td>
+  <td>{{range $i, $a := .Alerts}}{{if $i}}, {{end}}{{$a.Kind}} → {{$a.ChannelName}}: {{$a.Status}}{{if $a.LastError}} <span class="muted">({{$a.LastError}})</span>{{end}}{{else}}<span class="muted">—</span>{{end}}</td></tr>
+  {{- else}}
+  <tr><td colspan="7" class="empty">No incidents.</td></tr>
+  {{- end}}
+  </tbody>
+</table></div>
+{{end}}

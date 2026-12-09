@@ -1,0 +1,41 @@
+# Demo stack (D12). Start: docker compose up -d --build
+# Optional Mailpit inbox: docker compose --profile mail up -d --build
+services:
+  hc:
+    build: .
+    image: health_check:local
+    command: ["serve"]
+    environment:
+      HC_LISTEN: 0.0.0.0:8080
+      HC_DB: /data/hc.db
+      HC_SEED_FILE: /seed/demo-seed.json
+    volumes:
+      - hc-data:/data
+      - ./deploy/demo-seed.json:/seed/demo-seed.json:ro
+    ports: ["127.0.0.1:${HC_PORT:-8080}:8080"]
+    sysctls:
+      net.ipv4.ping_group_range: "0 2147483647"
+    depends_on: [demo-target]
+    healthcheck:
+      test: ["CMD", "/hc", "health", "--url", "http://127.0.0.1:8080"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  demo-target:
+    build: .
+    image: health_check:local
+    command: ["demo", "--listen", ":8081"]
+    ports: ["127.0.0.1:${DEMO_PORT:-8081}:8081"]
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.29.4
+    profiles: ["mail"]
+    ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"]
+    restart: unless-stopped
+
+volumes:
+  hc-data: {}

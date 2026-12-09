@@ -1,0 +1,10 @@
+/bin/
+/dist/
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.out
+coverage.*
+.omc/
+.DS_Store
