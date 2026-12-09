@@ -8,7 +8,7 @@ All ADRs are **Accepted** (2026-12-09). Each ADR records the final state after t
 
 | ADR | Title | One-line decision |
 |---|---|---|
-| [0001](0001-language-runtime.md) | Language and runtime | Go 1.24, one static `hc` binary, `CGO_ENABLED=0`, two third-party modules |
+| [0001](0001-language-runtime.md) | Language and runtime | Go 1.27 (amended from 1.24), one static `hc` binary, `CGO_ENABLED=0`, two third-party modules |
 | [0002](0002-storage.md) | Storage | Embedded SQLite via pure-Go `modernc.org/sqlite`, WAL, one connection |
 | [0003](0003-config-source.md) | Config source of truth | The DB is the truth; one-time JSON seed; JSON export and merge-only import |
 | [0004](0004-check-types.md) | Check types | `http` (status, keyword, JSON field), `tcp`, `icmp`, `tls` |

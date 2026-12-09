@@ -38,7 +38,7 @@ open http://127.0.0.1:8080          # or xdg-open on Linux
 
 Port already in use? The published ports are configurable: `HC_PORT=18080 DEMO_PORT=18081 docker compose up -d --build`, then open `http://127.0.0.1:18080` and run the demo check with `HC_URL=http://127.0.0.1:18080 DEMO_URL=http://127.0.0.1:18081 make demo-check`. (`MAILPIT_PORT` does the same for Mailpit.)
 
-From source (Go 1.24+):
+From source (Go 1.27.5+; with the default `GOTOOLCHAIN=auto` an older Go downloads it automatically):
 
 ```sh
 make build                          # -> bin/hc (static, CGO_ENABLED=0)

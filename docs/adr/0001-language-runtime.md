@@ -16,7 +16,7 @@
 
 ## Decision
 
-Go 1.24. One statically linked binary `hc`, built with `CGO_ENABLED=0`. The UI is embedded with `embed.FS`.
+Go 1.24 (raised to 1.27.5, see Amendments). One statically linked binary `hc`, built with `CGO_ENABLED=0`. The UI is embedded with `embed.FS`.
 
 - Module path `healthcheck`, binary `hc`.
 - Version is set at build time with `-ldflags "-X main.version=$(git describe --always --dirty || echo dev)"`. Fallback: `dev`.
@@ -37,6 +37,7 @@ Go 1.24. One statically linked binary `hc`, built with `CGO_ENABLED=0`. The UI i
 
 - **N1:** `make test` is `go test ./...`; `make test-race` is `CGO_ENABLED=1 go test -race ./...`. `CGO_ENABLED=0` applies only to build and Docker.
 - **N3:** `main` imports `time/tzdata`.
+- **2026-12-09, Go 1.27.5:** the first CI `govulncheck` run found 55 reachable standard-library vulnerabilities in Go 1.24 (`net/http`, `crypto/tls`, `crypto/x509`, `html/template`, `net/mail`, `net/url`). The 1.24 and 1.25 release lines are out of support, so the fixes exist only in 1.26.11+ and 1.27.x. `go.mod` now says `go 1.27.5` with no separate `toolchain` line, so CI `setup-go`, local builds and the Docker build stage (`golang:1.27.5-alpine`) all use the same patched release. `golang.org/x/net` was raised from v0.49.0 to v0.64.0 for the same reason. Dependabot keeps both current.
 
 ## References
 

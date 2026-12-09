@@ -84,7 +84,7 @@ Target JSON:
 ### Build
 
 - **Dockerfile:**
-  - Build stage `golang:1.24-alpine`: `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/hc ./cmd/hc`.
+  - Build stage `golang:1.27.5-alpine`: `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/hc ./cmd/hc`.
   - Final stage `gcr.io/distroless/static-debian12:nonroot` with `/hc`, `ENV HC_LISTEN=0.0.0.0:8080 HC_DB=/data/hc.db HC_IN_CONTAINER=1`, `VOLUME /data`, `EXPOSE 8080`, `ENTRYPOINT ["/hc"]`, `CMD ["serve"]`.
   - `/data` is created in the build stage, owned by 65532, and copied into the final image.
 - **Makefile targets:**
